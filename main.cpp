@@ -19,9 +19,7 @@
 #include <vector>
 #include <cmath>
 
-// ============ ШЕЙДЕРЫ ============
-// Лекция 19: инстансинг стен (glDrawArraysInstanced + glVertexAttribDivisor).
-// Лекция 17: VBO/VAO для объектов. Лекция 20: Фонг (точечный) + Уиттед (kr*Lr, kt*Lt).
+// Лекция 19: инстансинг стен. Лекция 17: VBO/VAO. Лекция 20: Фонг + Уиттед (kr*Lr, kt*Lt).
 // Лекция 16: GLSL не рекурсивен -> трассировка 1 уровня.
 
 static const char* VS_WALL = R"GLSL(
@@ -41,8 +39,7 @@ void main(){
     vec4 wp = m * vec4(aPos,1.0);
     vWorldPos = wp.xyz;
     vNormal = mat3(m) * aNormal;
-    vColor = aColor;
-    vFace = aFace;
+    vColor = aColor; vFace = aFace;
     gl_Position = uProj * uView * wp;
 }
 )GLSL";
@@ -57,8 +54,7 @@ void main(){
     vec4 wp = uModel * vec4(aPos,1.0);
     vWorldPos = wp.xyz;
     vNormal = mat3(transpose(inverse(uModel))) * aNormal;
-    vColor = vec3(1.0);
-    vFace = -1.0;
+    vColor = vec3(1.0); vFace = -1.0;
     gl_Position = uProj * uView * wp;
 }
 )GLSL";
@@ -67,19 +63,16 @@ static const char* FS = R"GLSL(
 #version 330 core
 in vec3 vWorldPos; in vec3 vNormal; in vec3 vColor; in float vFace;
 out vec4 FragColor;
-
 uniform vec3 uViewPos;
 uniform vec3 uLight1Pos, uLight1Col;
 uniform vec3 uLight2Pos, uLight2Col;
 uniform bool uLight2Enabled;
-
 uniform vec3 uObjColor;
 uniform float uKa,uKd,uKs,uKr,uKt,uIor,uShin;
 uniform bool uObjMirror, uObjTransparent;
 uniform bool uIsWall;
 uniform bool uWallMirrorEnabled;
 uniform int  uMirrorWallFace;
-
 uniform vec3 uCube1C, uCube2C, uSphereC;
 uniform float uCube1H, uCube2H, uSphereR;
 
@@ -87,7 +80,7 @@ vec3 phong(vec3 p, vec3 n, vec3 base){
     vec3 N = normalize(n);
     vec3 V = normalize(uViewPos - p);
     if(dot(N,V) < 0.0) N = -N;
-    vec3 res = base * 0.18;                       // ambient (поднят, чтобы не было чёрных стен)
+    vec3 res = base * 0.18;
     vec3 L1 = uLight1Pos - p; float d1 = length(L1); L1 /= d1;
     float att1 = 1.0/(1.0 + 0.1*d1 + 0.05*d1*d1);
     float diff1 = max(dot(N,L1),0.0);
@@ -104,7 +97,6 @@ vec3 phong(vec3 p, vec3 n, vec3 base){
     }
     return res;
 }
-
 bool iSphere(vec3 ro, vec3 rd, vec3 c, float r, out float t){
     vec3 oc = ro - c; float b = dot(oc,rd); float cc = dot(oc,oc)-r*r;
     float disc = b*b-cc; if(disc<0.0) return false;
@@ -152,23 +144,22 @@ Hit intersect(vec3 ro, vec3 rd){
     }
     return h;
 }
-
 void main(){
     vec3 N = normalize(vNormal);
     vec3 V = normalize(uViewPos - vWorldPos);
     if(dot(N,V) < 0.0) N = -N;
     vec3 base = uIsWall ? vColor : uObjColor;
-
     bool mirror = uObjMirror || (uIsWall && uWallMirrorEnabled && (int(vFace)==uMirrorWallFace));
     bool transp = uObjTransparent && !uIsWall;
-
     if(mirror){
         vec3 I = normalize(vWorldPos - uViewPos);
         vec3 R = reflect(I,N);
         vec3 ro = vWorldPos + N*0.002;
         Hit h = intersect(ro,R);
         vec3 Lr = (h.type==0)?vec3(0.02):phong(vWorldPos+R*h.t, h.n, h.col);
-        FragColor = vec4(Lr,1.0); return;
+        if(uIsWall) FragColor = vec4(Lr,1.0);
+        else { vec3 direct = phong(vWorldPos,N,base); FragColor = vec4(mix(direct,Lr,0.7),1.0); }
+        return;
     }
     if(transp){
         vec3 I = normalize(vWorldPos - uViewPos);
@@ -181,13 +172,12 @@ void main(){
         Hit h = intersect(ro, normalize(T));
         vec3 Lt = (h.type==0)?vec3(0.02):phong(vWorldPos+normalize(T)*h.t, h.n, h.col);
         vec3 direct = phong(vWorldPos,N,base);
-        FragColor = vec4(mix(direct,Lt,0.5), 0.85); return;
+        FragColor = vec4(mix(direct,Lt,0.5), 0.8); return;
     }
     FragColor = vec4(phong(vWorldPos,N,base), 1.0);
 }
 )GLSL";
 
-// ============ ГЕОМЕТРИЯ ============
 struct Vertex{ float x,y,z,nx,ny,nz; };
 static std::vector<Vertex> makeCube(float h){
     std::vector<Vertex> v;
@@ -212,7 +202,6 @@ static std::vector<Vertex> makeSphere(float r,int st=24,int sl=24){
     }
     return v;
 }
-// квад XY [-1,1], нормаль +Z (база для инстансинга стен)
 static std::vector<Vertex> makeQuad(){
     return {
         {-1,-1,0,0,0,1},{ 1,-1,0,0,0,1},{ 1,1,0,0,0,1},
@@ -220,14 +209,12 @@ static std::vector<Vertex> makeQuad(){
     };
 }
 
-// ============ WIDGET ============
 class CornellWidget : public QOpenGLWidget, protected QOpenGLFunctions_3_3_Core {
     Q_OBJECT
 public:
     explicit CornellWidget(QWidget* parent=nullptr):QOpenGLWidget(parent){
         QSurfaceFormat f; f.setVersion(3,3); f.setProfile(QSurfaceFormat::CoreProfile); f.setDepthBufferSize(24);
-        setFormat(f);
-        setMinimumSize(640,480);
+        setFormat(f); setMinimumSize(640,480);
     }
     void setSphereMirror(bool b){m_sphMirror=b;update();}
     void setCubeMirror(bool b){m_cubMirror=b;update();}
@@ -244,7 +231,6 @@ protected:
         glEnable(GL_DEPTH_TEST);
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-
         auto link=[&](const char* vs)->GLuint{
             GLuint v=glCreateShader(GL_VERTEX_SHADER); glShaderSource(v,1,&vs,nullptr); glCompileShader(v);
             int ok; glGetShaderiv(v,GL_COMPILE_STATUS,&ok); if(!ok){char log[1024];glGetShaderInfoLog(v,1024,0,log);qWarning()<<"VS"<<log;}
@@ -256,15 +242,12 @@ protected:
         };
         m_progWall = link(VS_WALL);
         m_progObj  = link(VS_OBJ);
-
-        // --- стены: инстансинг (лекция 19) ---
         auto quad = makeQuad();
         glGenVertexArrays(1,&m_wallVAO); glBindVertexArray(m_wallVAO);
         glGenBuffers(1,&m_wallVBO); glBindBuffer(GL_ARRAY_BUFFER,m_wallVBO);
         glBufferData(GL_ARRAY_BUFFER,quad.size()*sizeof(Vertex),quad.data(),GL_STATIC_DRAW);
         glEnableVertexAttribArray(0); glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,sizeof(Vertex),(void*)0);
         glEnableVertexAttribArray(1); glVertexAttribPointer(1,3,GL_FLOAT,GL_FALSE,sizeof(Vertex),(void*)(3*sizeof(float)));
-        // instance-буфер: mat4(16) + vec3 color(3) + float face(1) = 20 float на инстанс
         float inst[6*20];
         auto setWall=[&](int i, QMatrix4x4 m, float cr,float cg,float cb,float face){
             float* p=&inst[i*20]; const float* md=m.constData();
@@ -272,13 +255,13 @@ protected:
             p[16]=cr;p[17]=cg;p[18]=cb;p[19]=face;
         };
         QMatrix4x4 M;
-        // face 0 front(+Z) z=1 нормаль наружу +Z -> но камера внутри, two-sided в шейдере
-        M.setToIdentity(); M.translate(0,0,1); setWall(0,M,0.85f,0.85f,0.85f,0);
-        M.setToIdentity(); M.rotate(180.0f,0,1,0); M.translate(0,0,-1); setWall(1,M,0.85f,0.85f,0.85f,1);
-        M.setToIdentity(); M.rotate(-90.0f,1,0,0); M.translate(0,1,0);  setWall(2,M,0.85f,0.85f,0.85f,2);
-        M.setToIdentity(); M.rotate(90.0f,1,0,0);  M.translate(0,-1,0); setWall(3,M,0.85f,0.85f,0.85f,3);
-        M.setToIdentity(); M.rotate(90.0f,0,1,0);  M.translate(1,0,0);  setWall(4,M,0.0f,0.75f,0.0f,4);
-        M.setToIdentity(); M.rotate(-90.0f,0,1,0); M.translate(-1,0,0); setWall(5,M,0.75f,0.0f,0.0f,5);
+        // ПРАВИЛЬНЫЙ ПОРЯДОК: translate() затем rotate() => M = T*R, точка -> T*(R*p)
+        M.setToIdentity(); M.translate(0,0,1);  setWall(0,M,0.85f,0.85f,0.85f,0); // front
+        M.setToIdentity(); M.translate(0,0,-1); M.rotate(180.0f,0,1,0); setWall(1,M,0.85f,0.85f,0.85f,1); // back
+        M.setToIdentity(); M.translate(0,1,0);  M.rotate(-90.0f,1,0,0); setWall(2,M,0.85f,0.85f,0.85f,2); // top
+        M.setToIdentity(); M.translate(0,-1,0); M.rotate(90.0f,1,0,0);  setWall(3,M,0.85f,0.85f,0.85f,3); // bottom
+        M.setToIdentity(); M.translate(1,0,0);  M.rotate(90.0f,0,1,0);  setWall(4,M,0.0f,0.75f,0.0f,4);   // right green
+        M.setToIdentity(); M.translate(-1,0,0); M.rotate(-90.0f,0,1,0); setWall(5,M,0.75f,0.0f,0.0f,5);   // left red
         glGenBuffers(1,&m_wallInst); glBindBuffer(GL_ARRAY_BUFFER,m_wallInst);
         glBufferData(GL_ARRAY_BUFFER,sizeof(inst),inst,GL_STATIC_DRAW);
         int stride=20*sizeof(float);
@@ -286,8 +269,6 @@ protected:
         glEnableVertexAttribArray(6); glVertexAttribPointer(6,3,GL_FLOAT,GL_FALSE,stride,(void*)(16*sizeof(float))); glVertexAttribDivisor(6,1);
         glEnableVertexAttribArray(7); glVertexAttribPointer(7,1,GL_FLOAT,GL_FALSE,stride,(void*)(19*sizeof(float))); glVertexAttribDivisor(7,1);
         glBindVertexArray(0);
-
-        // --- объекты ---
         auto cube=makeCube(1.0f); auto sph=makeSphere(1.0f);
         buildObjVAO(m_cubeVAO,m_cubeVBO,cube); m_cubeCount=cube.size();
         buildObjVAO(m_sphVAO,m_sphVBO,sph);   m_sphCount=sph.size();
@@ -299,9 +280,7 @@ protected:
         if(!m_progWall||!m_progObj) return;
         QMatrix4x4 proj,view,model;
         proj.perspective(m_fov,(float)width()/(float)height(),0.1f,100.0f);
-        view.lookAt(QVector3D(0,0,m_camZ),QVector3D(0,0,0),QVector3D(0,1,0));
-
-        // общие uniform-ы задаём для обеих программ
+        view.lookAt(QVector3D(0,0,m_camZ),QVector3D(0,-0.1f,0),QVector3D(0,1,0));
         auto setCommon=[&](GLuint p){
             glUniformMatrix4fv(glGetUniformLocation(p,"uView"),1,GL_FALSE,view.constData());
             glUniformMatrix4fv(glGetUniformLocation(p,"uProj"),1,GL_FALSE,proj.constData());
@@ -318,43 +297,36 @@ protected:
             glUniform1f(glGetUniformLocation(p,"uShin"),64.0f);
             glUniform1i(glGetUniformLocation(p,"uWallMirrorEnabled"),m_wallMirror?1:0);
             glUniform1i(glGetUniformLocation(p,"uMirrorWallFace"),m_wallFace);
-            glUniform3f(glGetUniformLocation(p,"uCube1C"),-0.45f,-0.55f,0.0f); glUniform1f(glGetUniformLocation(p,"uCube1H"),0.45f);
-            glUniform3f(glGetUniformLocation(p,"uCube2C"), 0.42f,-0.73f,0.0f); glUniform1f(glGetUniformLocation(p,"uCube2H"),0.27f);
-            glUniform3f(glGetUniformLocation(p,"uSphereC"), 0.0f,-0.70f,-0.1f); glUniform1f(glGetUniformLocation(p,"uSphereR"),0.3f);
+            glUniform3f(glGetUniformLocation(p,"uCube1C"),-0.55f,-0.72f,0.15f); glUniform1f(glGetUniformLocation(p,"uCube1H"),0.28f);
+            glUniform3f(glGetUniformLocation(p,"uCube2C"), 0.50f,-0.80f,-0.25f); glUniform1f(glGetUniformLocation(p,"uCube2H"),0.20f);
+            glUniform3f(glGetUniformLocation(p,"uSphereC"), 0.05f,-0.78f,0.30f); glUniform1f(glGetUniformLocation(p,"uSphereR"),0.22f);
         };
-
-        // --- стены (инстансинг) ---
         glUseProgram(m_progWall); setCommon(m_progWall);
         glUniform1i(glGetUniformLocation(m_progWall,"uIsWall"),1);
         glBindVertexArray(m_wallVAO);
         glDrawArraysInstanced(GL_TRIANGLES,0,6,6);
         glBindVertexArray(0);
-
-        // --- объекты ---
         glUseProgram(m_progObj); setCommon(m_progObj);
         glUniform1i(glGetUniformLocation(m_progObj,"uIsWall"),0);
-        // куб1
         glUniform1i(glGetUniformLocation(m_progObj,"uObjMirror"),m_cubMirror?1:0);
         glUniform1i(glGetUniformLocation(m_progObj,"uObjTransparent"),m_cubTransp?1:0);
         glUniform1f(glGetUniformLocation(m_progObj,"uKr"),m_cubMirror?0.9f:0.0f);
         glUniform1f(glGetUniformLocation(m_progObj,"uKt"),m_cubTransp?0.8f:0.0f);
         glUniform3f(glGetUniformLocation(m_progObj,"uObjColor"),0.8f,0.8f,0.8f);
-        model.setToIdentity(); model.translate(-0.45f,-0.55f,0.0f); model.scale(0.45f);
+        model.setToIdentity(); model.translate(-0.55f,-0.72f,0.15f); model.scale(0.28f);
         glUniformMatrix4fv(glGetUniformLocation(m_progObj,"uModel"),1,GL_FALSE,model.constData());
         glBindVertexArray(m_cubeVAO); glDrawArrays(GL_TRIANGLES,0,m_cubeCount);
-        // куб2
         glUniform3f(glGetUniformLocation(m_progObj,"uObjColor"),0.9f,0.85f,0.7f);
-        model.setToIdentity(); model.translate(0.42f,-0.73f,0.0f); model.scale(0.27f);
+        model.setToIdentity(); model.translate(0.50f,-0.80f,-0.25f); model.scale(0.20f);
         glUniformMatrix4fv(glGetUniformLocation(m_progObj,"uModel"),1,GL_FALSE,model.constData());
         glDrawArrays(GL_TRIANGLES,0,m_cubeCount);
         glBindVertexArray(0);
-        // сфера
         glUniform1i(glGetUniformLocation(m_progObj,"uObjMirror"),m_sphMirror?1:0);
         glUniform1i(glGetUniformLocation(m_progObj,"uObjTransparent"),m_sphTransp?1:0);
         glUniform1f(glGetUniformLocation(m_progObj,"uKr"),m_sphMirror?0.9f:0.0f);
         glUniform1f(glGetUniformLocation(m_progObj,"uKt"),m_sphTransp?0.8f:0.0f);
         glUniform3f(glGetUniformLocation(m_progObj,"uObjColor"),0.6f,0.7f,0.9f);
-        model.setToIdentity(); model.translate(0.0f,-0.7f,-0.1f); model.scale(0.3f);
+        model.setToIdentity(); model.translate(0.05f,-0.78f,0.30f); model.scale(0.22f);
         glUniformMatrix4fv(glGetUniformLocation(m_progObj,"uModel"),1,GL_FALSE,model.constData());
         glBindVertexArray(m_sphVAO); glDrawArrays(GL_TRIANGLES,0,m_sphCount);
         glBindVertexArray(0);
@@ -378,10 +350,9 @@ private:
     bool m_wallMirror=false,m_light2On=true;
     int m_wallFace=4;
     QVector3D m_light2Pos{0.5f,0.8f,0.5f};
-    float m_camZ=0.95f,m_fov=80.0f;
+    float m_camZ=0.85f,m_fov=70.0f;
 };
 
-// ============ MAIN WINDOW ============
 class MainWindow : public QMainWindow {
     Q_OBJECT
 public:
@@ -392,31 +363,26 @@ public:
         m_view=new CornellWidget;
         auto* scroll=new QScrollArea; scroll->setWidgetResizable(true); scroll->setMinimumWidth(280);
         auto* controls=new QWidget; auto* cl=new QVBoxLayout(controls);
-
         auto* mg=new QGroupBox("Материалы"); auto* ml=new QVBoxLayout(mg);
         auto* sM=new QCheckBox("Зеркальная сфера"); auto* cM=new QCheckBox("Зеркальные кубы");
         auto* sT=new QCheckBox("Прозрачная сфера"); auto* cT=new QCheckBox("Прозрачные кубы");
         ml->addWidget(sM);ml->addWidget(cM);ml->addWidget(sT);ml->addWidget(cT); cl->addWidget(mg);
-
         auto* wg=new QGroupBox("Зеркальная стена"); auto* wl=new QVBoxLayout(wg);
         auto* wM=new QCheckBox("Включить"); auto* wB=new QComboBox;
         wB->addItems({"Левая (красная)","Правая (зелёная)","Потолок","Пол","Задняя","Передняя"});
         wl->addWidget(wM);wl->addWidget(wB); cl->addWidget(wg);
-
         auto* lg=new QGroupBox("Доп. источник света"); auto* ll=new QFormLayout(lg);
         auto* l2=new QCheckBox("Включить"); l2->setChecked(true);
         auto* lx=new QDoubleSpinBox; lx->setRange(-0.9,0.9); lx->setValue(0.5);
         auto* ly=new QDoubleSpinBox; ly->setRange(-0.9,0.9); ly->setValue(0.8);
         auto* lz=new QDoubleSpinBox; lz->setRange(-0.9,0.9); lz->setValue(0.5);
         ll->addRow(l2);ll->addRow("X:",lx);ll->addRow("Y:",ly);ll->addRow("Z:",lz); cl->addWidget(lg);
-
         auto* cg=new QGroupBox("Камера"); auto* cgl=new QFormLayout(cg);
-        auto* cz=new QDoubleSpinBox; cz->setRange(0.3,0.95); cz->setValue(0.95);
-        auto* fv=new QDoubleSpinBox; fv->setRange(40,100); fv->setValue(80);
+        auto* cz=new QDoubleSpinBox; cz->setRange(0.3,0.95); cz->setValue(0.85);
+        auto* fv=new QDoubleSpinBox; fv->setRange(40,100); fv->setValue(70);
         cgl->addRow("Позиция Z:",cz);cgl->addRow("FOV:",fv); cl->addWidget(cg);
         cl->addStretch(); scroll->setWidget(controls);
         root->addWidget(scroll); root->addWidget(m_view,1); setCentralWidget(central);
-
         connect(sM,&QCheckBox::toggled,m_view,&CornellWidget::setSphereMirror);
         connect(cM,&QCheckBox::toggled,m_view,&CornellWidget::setCubeMirror);
         connect(sT,&QCheckBox::toggled,m_view,&CornellWidget::setSphereTransparent);
