@@ -14,6 +14,7 @@
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QFormLayout>
+#include <QGridLayout>
 #include <QScrollArea>
 #include <QElapsedTimer>
 #include <QTimer>
@@ -256,7 +257,7 @@ class RenderWidget : public QWidget {
     Q_OBJECT
 public:
     explicit RenderWidget(QWidget* p=nullptr):QWidget(p){
-        setMinimumSize(640,480);
+        setMinimumSize(420,320);
         setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Expanding);
         timer.setSingleShot(true);
         timer.setInterval(120);
@@ -349,8 +350,8 @@ public:
         root->addWidget(view,1);
         auto* scroll=new QScrollArea;
         scroll->setWidgetResizable(true);
-        scroll->setMinimumWidth(310);
-        scroll->setMaximumWidth(360);
+        scroll->setMinimumWidth(270);
+        scroll->setMaximumWidth(330);
         auto* panel=new QWidget;
         auto* layout=new QVBoxLayout(panel);
         auto* heading=new QLabel("<h2>Cornell Room</h2><p>Учебная трассировка лучей на CPU<br>Qt Widgets · QImage · QPainter · QtConcurrent</p>");
@@ -402,14 +403,16 @@ public:
         auto* pitchS=new QSlider(Qt::Horizontal); pitchS->setRange(-30,60); pitchS->setValue(0);
         auto* zoomS=new QDoubleSpinBox; zoomS->setRange(0.65,1.8); zoomS->setSingleStep(0.05); zoomS->setValue(1.0);
         cf->addRow("Поворот",yawS); cf->addRow("Наклон",pitchS); cf->addRow("Масштаб",zoomS);
-        auto* presetRow=new QHBoxLayout();
         auto* pFront=new QPushButton("Спереди");
         auto* pRight=new QPushButton("Справа");
         auto* pLeft=new QPushButton("Слева");
         auto* pTop=new QPushButton("Сверху");
-        presetRow->addWidget(pFront); presetRow->addWidget(pRight);
-        presetRow->addWidget(pLeft); presetRow->addWidget(pTop);
-        cf->addRow("Виды",presetRow);
+        auto* presetGrid=new QGridLayout();
+        presetGrid->addWidget(pFront,0,0);
+        presetGrid->addWidget(pRight,0,1);
+        presetGrid->addWidget(pLeft,1,0);
+        presetGrid->addWidget(pTop,1,1);
+        cf->addRow("Виды",presetGrid);
         layout->addWidget(cameraGroup);
         auto* qualityGroup=new QGroupBox("Качество");
         auto* ql=new QFormLayout(qualityGroup);
