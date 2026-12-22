@@ -147,12 +147,11 @@ public:
         QVector3D p=r.o+t*r.d;
         h={t,p,safeNorm(p-s.c),s.m,true}; return true;
     }
-    // skipHidden=true - лучи камеры/отражения/преломления: скрытые стены невидимы.
-    // Теневые и bounce-лучи (skipHidden=false) видят ВСЕ стены:
-    // тени и color bleeding от скрытых стен сохраняются (Лекция 13, слайды 26-33, 15-16).
-    Hit closest(const Ray&r,bool skipHidden=false) const {
+    // primary=true - луч из камеры: скрытые для камеры стены невидимы,
+    // но остаются для теневых/отражённых/bounce-лучей (color bleeding, Лекция 13).
+    Hit closest(const Ray&r,bool primary=false) const {
         Hit h;
-        for(const auto&w:walls) if(!(skipHidden&&!w.cameraVisible)) intersectRect(r,w,h);
+        for(const auto&w:walls) if(!(primary&&!w.cameraVisible)) intersectRect(r,w,h);
         for(const auto&b:boxes) intersectBox(r,b,h);
         for(const auto&s:spheres) intersectSphere(r,s,h);
         return h;
@@ -188,8 +187,8 @@ public:
         }
         return bounced/8.0f;
     }
-    QVector3D shade(const Ray&ray,int depth,bool skipHidden=false) const {
-        Hit h=closest(ray,skipHidden);
+    QVector3D shade(const Ray&ray,int depth,bool primary=false) const {
+        Hit h=closest(ray,primary);
         if(!h.found) return {0.018f,0.022f,0.035f};
         QVector3D n=h.n;
         QVector3D view=-ray.d;
@@ -235,21 +234,21 @@ public:
                 result=local*(1.0f-kr-kt);
                 if(kr>0.001f){
                     Ray rr{h.p+nR*0.004f,safeNorm(reflectVec(ray.d,nR))};
-                    result+=shade(rr,depth+1,true)*kr;
+                    result+=shade(rr,depth+1)*kr;
                 }
                 if(kt>0.001f){
                     float eta = entering ? (1.0f/h.m.ior) : h.m.ior;
                     QVector3D td=refractVec(ray.d,nR,eta);
                     Ray tr{h.p-nR*0.004f,safeNorm(td)};
-                    result+=mul(shade(tr,depth+1,true),base)*kt;
+                    result+=mul(shade(tr,depth+1),base)*kt;
                 }
             }
         }
         return result;
     }
     void applyOptions(){
-        for(auto&s:spheres){ s.m.reflectivity=s.mirror?0.88f:0.0f; s.m.opacity=s.transparent?0.45f:1.0f; }
-        for(auto&b:boxes){ b.m.reflectivity=b.mirror?0.85f:0.0f; b.m.opacity=b.transparent?0.55f:1.0f; }
+        for(auto&s:spheres){ s.m.reflectivity=s.mirror?0.78f:0.0f; s.m.opacity=s.transparent?0.30f:1.0f; }
+        for(auto&b:boxes){ b.m.reflectivity=b.mirror?0.72f:0.0f; b.m.opacity=b.transparent?0.38f:1.0f; }
         for(auto&w:walls){
             bool vis=true;
             if(w.wallId==1) vis=backVisible;
