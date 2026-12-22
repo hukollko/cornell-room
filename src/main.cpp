@@ -156,14 +156,16 @@ public:
         for(const auto&s:spheres) intersectSphere(r,s,h);
         return h;
     }
-    bool shadowed(const QVector3D&p,const QVector3D&normal,const QVector3D&light) const {
+    // Returns light transmission 1.0 (clear) .. opacity (blocked by transparent) .. 0 (blocked)
+    float shadowed(const QVector3D&p,const QVector3D&normal,const QVector3D&light) const {
         QVector3D delta=light-p; float dist=delta.length();
-        if(dist<1e-5f) return false;
+        if(dist<1e-5f) return 1.0f;
         QVector3D d=delta/dist;
         float side=QVector3D::dotProduct(normal,d)>=0.0f?1.0f:-1.0f;
         QVector3D origin=p+normal*(side*0.012f)+d*0.002f;
         Hit h=closest(Ray{origin,d});
-        return h.found&&h.t<dist-0.015f;
+        if(!h.found||h.t>=dist-0.015f) return 1.0f;
+        return clamp01(h.m.opacity);
     }
     QVector3D indirectLight(const Hit&surface,const QVector3D&normal) const {
         QVector3D n=normal;
@@ -207,7 +209,7 @@ public:
             for(int i=0;i<3;++i)for(int j=0;j<3;++j){
                 float ox=(i-1)*0.6f, oy=(j-1)*0.6f;
                 QVector3D sl=lp+axisA*(ox*radius)+axisB*(oy*radius);
-                if(!shadowed(h.p,n,sl)) vis+=1.0f/9.0f;
+                vis+=(1.0f/9.0f)*shadowed(h.p,n,sl);
             }
             if(vis<=0.0f) return;
             float att=power/(1.0f+0.12f*dist+0.035f*dist*dist);
@@ -219,18 +221,27 @@ public:
         illuminate(light1,{1.0f,0.94f,0.82f},7.5f,0.16f);
         if(light2Enabled) illuminate(light2,{0.52f,0.68f,1.0f},light2Power,0.12f);
         if(depth<3){
-            float refl=h.m.reflectivity;
-            if(h.m.opacity<1.0f) refl=std::max(refl,0.08f);
-            if(refl>0.001f){
-                Ray rr{h.p+n*0.004f,safeNorm(reflectVec(ray.d,n))};
-                result=result*(1.0f-refl)+shade(rr,depth+1)*refl;
-            }
-            if(h.m.opacity<1.0f){
-                float eta=1.0f/h.m.ior;
-                QVector3D td=refractVec(ray.d,n,eta);
-                Ray tr{h.p-n*0.004f,safeNorm(td)};
-                QVector3D transmitted=shade(tr,depth+1);
-                result=result*0.18f+mul(transmitted,base)*0.82f;
+            // Whitted (Lecture 13, slide 37): I = local*(1-kr-kt) + kr*Lr + kt*Lt
+            // Normal must face the incoming ray side, NOT the camera.
+            bool entering = QVector3D::dotProduct(ray.d,h.n) <= 0.0f;
+            QVector3D nR = entering ? h.n : -h.n;
+            float kr=h.m.reflectivity;
+            float kt=(h.m.opacity<1.0f)? (1.0f-h.m.opacity) : 0.0f;
+            if(kt>0.001f) kr=std::max(kr,0.08f); // Fresnel-ish glint on glass
+            float s=kr+kt; if(s>1.0f){kr/=s;kt/=s;}
+            if(s>0.001f){
+                QVector3D local=result;
+                result=local*(1.0f-kr-kt);
+                if(kr>0.001f){
+                    Ray rr{h.p+nR*0.004f,safeNorm(reflectVec(ray.d,nR))};
+                    result+=shade(rr,depth+1)*kr;
+                }
+                if(kt>0.001f){
+                    float eta = entering ? (1.0f/h.m.ior) : h.m.ior;
+                    QVector3D td=refractVec(ray.d,nR,eta);
+                    Ray tr{h.p-nR*0.004f,safeNorm(td)};
+                    result+=mul(shade(tr,depth+1),base)*kt;
+                }
             }
         }
         return result;
