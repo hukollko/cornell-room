@@ -14,5 +14,5 @@ void main() {
     vWorldPosition = aPosition;
     vNormal = normalize(aNormal);
     vColor = aColor;
-    gl_Position = uProjection * uView * vec4(aPosition,1.0);
+    gl_Position = uProjection*uView*vec4(aPosition,1.0);
 }

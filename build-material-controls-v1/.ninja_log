@@ -1,0 +1,14 @@
+# ninja log v7
+9	547	8195932489266877	CornellRoomOpenGL_autogen/timestamp	cad1fe4aa44e32f7
+9	547	8195932489266877	CornellRoomOpenGL_autogen/mocs_compilation.cpp	cad1fe4aa44e32f7
+9	547	8195932489266877	C:/Users/Hukollko/source/cornell-room-opengl-rework/build-material-controls-v1/CornellRoomOpenGL_autogen/timestamp	cad1fe4aa44e32f7
+9	547	8195932489266877	C:/Users/Hukollko/source/cornell-room-opengl-rework/build-material-controls-v1/CornellRoomOpenGL_autogen/mocs_compilation.cpp	cad1fe4aa44e32f7
+559	1822	8195932489786699	CMakeFiles/CornellRoomOpenGL.dir/src/Mesh.cpp.obj	261a529d923da62a
+564	1956	8195932489834518	CMakeFiles/CornellRoomOpenGL.dir/src/Scene.cpp.obj	5a4a9932621268d4
+557	2169	8195932489776677	CMakeFiles/CornellRoomOpenGL.dir/src/Camera.cpp.obj	f6729745bb5bb43c
+553	2335	8195932489726692	CMakeFiles/CornellRoomOpenGL.dir/src/main.cpp.obj	d9fabc5d1bfb6367
+551	2540	8195932489706694	CMakeFiles/CornellRoomOpenGL.dir/CornellRoomOpenGL_autogen/mocs_compilation.cpp.obj	a27e2ad5776dabd
+561	2619	8195932489809480	CMakeFiles/CornellRoomOpenGL.dir/src/Renderer.cpp.obj	f049d8eb19254d64
+556	2740	8195932489756682	CMakeFiles/CornellRoomOpenGL.dir/src/SceneWidget.cpp.obj	49e3f3bbb46774cf
+555	2796	8195932489746674	CMakeFiles/CornellRoomOpenGL.dir/src/MainWindow.cpp.obj	5a6a6aedb5bb4061
+2796	2934	8195932512163694	CornellRoomOpenGL.exe	4f8c12563fe0fcbd

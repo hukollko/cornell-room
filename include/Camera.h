@@ -14,5 +14,5 @@ public:
 private:
     float m_yaw = 35.0f;
     float m_pitch = 18.0f;
-    float m_distance = 8.5f;
+    float m_distance = 3.8f;
 };

@@ -1,0 +1,16 @@
+# ninja log v7
+10	165	8195937325262385	CornellRoomQt_autogen/timestamp	b99e2459eb554045
+10	165	8195937325262385	CornellRoomQt_autogen/mocs_compilation.cpp	b99e2459eb554045
+10	165	8195937325262385	C:/Users/Hukollko/source/cornell-room-opengl-rework/build-qt-raytracing-v1/CornellRoomQt_autogen/timestamp	b99e2459eb554045
+10	165	8195937325262385	C:/Users/Hukollko/source/cornell-room-opengl-rework/build-qt-raytracing-v1/CornellRoomQt_autogen/mocs_compilation.cpp	b99e2459eb554045
+167	218	8195937325713781	CMakeFiles/CornellRoomQt.dir/CornellRoomQt_autogen/mocs_compilation.cpp.obj	fe3c042adaf9c728
+14	104	8195937622397126	CornellRoomQt_autogen/timestamp	b99e2459eb554045
+14	104	8195937622397126	CornellRoomQt_autogen/mocs_compilation.cpp	b99e2459eb554045
+14	104	8195937622397126	C:/Users/Hukollko/source/cornell-room-opengl-rework/build-qt-raytracing-v1/CornellRoomQt_autogen/timestamp	b99e2459eb554045
+14	104	8195937622397126	C:/Users/Hukollko/source/cornell-room-opengl-rework/build-qt-raytracing-v1/CornellRoomQt_autogen/mocs_compilation.cpp	b99e2459eb554045
+8	101	8195937768326075	CornellRoomQt_autogen/timestamp	b99e2459eb554045
+8	101	8195937768326075	CornellRoomQt_autogen/mocs_compilation.cpp	b99e2459eb554045
+8	101	8195937768326075	C:/Users/Hukollko/source/cornell-room-opengl-rework/build-qt-raytracing-v1/CornellRoomQt_autogen/timestamp	b99e2459eb554045
+8	101	8195937768326075	C:/Users/Hukollko/source/cornell-room-opengl-rework/build-qt-raytracing-v1/CornellRoomQt_autogen/mocs_compilation.cpp	b99e2459eb554045
+102	2047	8195937769269198	CMakeFiles/CornellRoomQt.dir/src/main.cpp.obj	c75ebbf61fd48e11
+2050	2199	8195937788745308	CornellRoomQt.exe	688a8163815a3d33
