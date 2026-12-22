@@ -66,6 +66,11 @@ public:
     float light2Power=0.75f;
     bool light2Enabled=true;
     bool frontVisible=false;
+    bool backVisible=true;
+    bool leftVisible=true;
+    bool rightVisible=true;
+    bool ceilingVisible=true;
+    bool floorVisible=true;
     int mirrorWall=0;
 
     RayScene(){ reset(); }
@@ -75,8 +80,8 @@ public:
         Material red{{0.72f,0.075f,0.055f},0,1,1.45f,35};
         Material green{{0.08f,0.52f,0.16f},0,1,1.45f,35};
         Material floor{{0.68f,0.68f,0.64f},0,1,1.45f,35};
-        walls.push_back({1,-3.0f,-3,3,-4,2,{0,1,0},floor,true,-1});
-        walls.push_back({1, 3.0f,-3,3,-4,2,{0,-1,0},white,true,-1});
+        walls.push_back({1,-3.0f,-3,3,-4,2,{0,1,0},floor,true,6});
+        walls.push_back({1, 3.0f,-3,3,-4,2,{0,-1,0},white,true,5});
         walls.push_back({2,-4.0f,-3,3,-3,3,{0,0,1},white,true,1});
         walls.push_back({0,-3.0f,-3,3,-4,2,{1,0,0},red,true,2});
         walls.push_back({0, 3.0f,-3,3,-4,2,{-1,0,0},green,true,3});
@@ -234,7 +239,17 @@ public:
     void applyOptions(){
         for(auto&s:spheres){ s.m.reflectivity=s.mirror?0.78f:0.0f; s.m.opacity=s.transparent?0.30f:1.0f; }
         for(auto&b:boxes){ b.m.reflectivity=b.mirror?0.72f:0.0f; b.m.opacity=b.transparent?0.38f:1.0f; }
-        for(auto&w:walls){ w.enabled=(w.wallId!=4)||frontVisible; w.m.reflectivity=(w.wallId==mirrorWall&&mirrorWall!=0)?0.82f:0.0f; }
+        for(auto&w:walls){
+            bool vis=true;
+            if(w.wallId==1) vis=backVisible;
+            else if(w.wallId==2) vis=leftVisible;
+            else if(w.wallId==3) vis=rightVisible;
+            else if(w.wallId==4) vis=frontVisible;
+            else if(w.wallId==5) vis=ceilingVisible;
+            else if(w.wallId==6) vis=floorVisible;
+            w.enabled=vis;
+            w.m.reflectivity=(w.wallId==mirrorWall&&mirrorWall!=0)?0.82f:0.0f;
+        }
     }
 };
 
@@ -285,13 +300,15 @@ public:
         const int W=std::max(360,int(4.0f*fitScale*scaleQ));
         const int H=std::max(270,int(3.0f*fitScale*scaleQ));
         image=QImage(W,H,QImage::Format_RGB32);
-        QVector3D camera(0.0f,0.0f,8.5f);
-        float cy=qCos(qDegreesToRadians(yaw)),sy=qSin(qDegreesToRadians(yaw));
-        float cp=qCos(qDegreesToRadians(pitch)),sp=qSin(qDegreesToRadians(pitch));
-        QVector3D forward(sy*cp,sp,-cy*cp);
+        QVector3D target(0.0f,-1.0f,-1.0f);
+        float dist=9.5f/zoom;
+        float cy=qCos(qDegreesToRadians(yaw)), sy=qSin(qDegreesToRadians(yaw));
+        float cp=qCos(qDegreesToRadians(pitch)), sp=qSin(qDegreesToRadians(pitch));
+        QVector3D camera=target+QVector3D(sy*cp,sp,cy*cp)*dist;
+        QVector3D forward=safeNorm(target-camera);
         QVector3D right=safeNorm(QVector3D::crossProduct(forward,{0,1,0}));
         QVector3D up=safeNorm(QVector3D::crossProduct(right,forward));
-        float fov=qDegreesToRadians(43.0f)/zoom;
+        float fov=qDegreesToRadians(43.0f);
         float scale=std::tan(fov*0.5f);
         float aspect=float(W)/H;
         scene.applyOptions();
@@ -342,8 +359,14 @@ public:
         layout->addWidget(heading);
         auto* sceneGroup=new QGroupBox("Сцена и материалы");
         auto* sg=new QVBoxLayout(sceneGroup);
+        auto* showBack=new QCheckBox("Показать заднюю стену"); showBack->setChecked(true);
+        auto* showLeft=new QCheckBox("Показать левую (красную)"); showLeft->setChecked(true);
+        auto* showRight=new QCheckBox("Показать правую (зелёную)"); showRight->setChecked(true);
+        auto* showCeil=new QCheckBox("Показать потолок"); showCeil->setChecked(true);
+        auto* showFloor=new QCheckBox("Показать пол"); showFloor->setChecked(true);
         auto* front=new QCheckBox("Показать переднюю стену");
-        sg->addWidget(front);
+        sg->addWidget(showBack); sg->addWidget(showLeft); sg->addWidget(showRight);
+        sg->addWidget(showCeil); sg->addWidget(showFloor); sg->addWidget(front);
         auto* wall=new QComboBox;
         wall->addItem("Нет зеркальной стены",0);
         wall->addItem("Задняя стена",1);
@@ -376,10 +399,18 @@ public:
         layout->addWidget(lightGroup);
         auto* cameraGroup=new QGroupBox("Камера");
         auto* cf=new QFormLayout(cameraGroup);
-        auto* yawS=new QSlider(Qt::Horizontal); yawS->setRange(-35,35); yawS->setValue(0);
-        auto* pitchS=new QSlider(Qt::Horizontal); pitchS->setRange(-20,25); pitchS->setValue(0);
+        auto* yawS=new QSlider(Qt::Horizontal); yawS->setRange(-180,180); yawS->setValue(0);
+        auto* pitchS=new QSlider(Qt::Horizontal); pitchS->setRange(-30,60); pitchS->setValue(0);
         auto* zoomS=new QDoubleSpinBox; zoomS->setRange(0.65,1.8); zoomS->setSingleStep(0.05); zoomS->setValue(1.0);
         cf->addRow("Поворот",yawS); cf->addRow("Наклон",pitchS); cf->addRow("Масштаб",zoomS);
+        auto* presetRow=new QHBoxLayout();
+        auto* pFront=new QPushButton("Спереди");
+        auto* pRight=new QPushButton("Справа");
+        auto* pLeft=new QPushButton("Слева");
+        auto* pTop=new QPushButton("Сверху");
+        presetRow->addWidget(pFront); presetRow->addWidget(pRight);
+        presetRow->addWidget(pLeft); presetRow->addWidget(pTop);
+        cf->addRow("Виды",presetRow);
         layout->addWidget(cameraGroup);
         auto* qualityGroup=new QGroupBox("Качество");
         auto* ql=new QFormLayout(qualityGroup);
@@ -399,6 +430,11 @@ public:
         setCentralWidget(central);
         auto schedule=[this,status]{ view->scene.applyOptions(); view->schedule(); status->setText("Изменения применены. Пересчёт сцены..."); };
         connect(front,&QCheckBox::toggled,this,[this,schedule](bool v){ view->scene.frontVisible=v; schedule(); });
+        connect(showBack,&QCheckBox::toggled,this,[this,schedule](bool v){ view->scene.backVisible=v; schedule(); });
+        connect(showLeft,&QCheckBox::toggled,this,[this,schedule](bool v){ view->scene.leftVisible=v; schedule(); });
+        connect(showRight,&QCheckBox::toggled,this,[this,schedule](bool v){ view->scene.rightVisible=v; schedule(); });
+        connect(showCeil,&QCheckBox::toggled,this,[this,schedule](bool v){ view->scene.ceilingVisible=v; schedule(); });
+        connect(showFloor,&QCheckBox::toggled,this,[this,schedule](bool v){ view->scene.floorVisible=v; schedule(); });
         auto bindMaterial=[this,schedule](QCheckBox* m,QCheckBox* g,bool sphere,int index){
             connect(m,&QCheckBox::toggled,this,[this,schedule,sphere,index](bool v){ if(sphere) view->scene.spheres[index].mirror=v; else view->scene.boxes[index].mirror=v; schedule(); });
             connect(g,&QCheckBox::toggled,this,[this,schedule,sphere,index](bool v){ if(sphere) view->scene.spheres[index].transparent=v; else view->scene.boxes[index].transparent=v; schedule(); });
@@ -417,6 +453,18 @@ public:
         connect(pitchS,&QSlider::valueChanged,this,[this,schedule](int v){ view->pitch=float(v); schedule(); });
         connect(zoomS,QOverload<double>::of(&QDoubleSpinBox::valueChanged),this,[this,schedule](double v){ view->zoom=float(v); schedule(); });
         connect(q,QOverload<int>::of(&QComboBox::currentIndexChanged),this,[this,schedule](int v){ view->quality=v; schedule(); });
+        auto setView=[this,yawS,pitchS,showLeft,showRight,showCeil,schedule](int y,int p,bool hr,bool hl,bool hc){
+            yawS->setValue(y); pitchS->setValue(p);
+            if(hr) showRight->setChecked(false);
+            if(hl) showLeft->setChecked(false);
+            if(hc) showCeil->setChecked(false);
+            view->yaw=float(y); view->pitch=float(p);
+            schedule();
+        };
+        connect(pFront,&QPushButton::clicked,this,[setView]{ setView(0,0,false,false,false); });
+        connect(pRight,&QPushButton::clicked,this,[setView]{ setView(90,0,true,false,false); });
+        connect(pLeft,&QPushButton::clicked,this,[setView]{ setView(-90,0,false,true,false); });
+        connect(pTop,&QPushButton::clicked,this,[setView]{ setView(0,55,false,false,true); });
         connect(renderButton,&QPushButton::clicked,this,[this,status]{ view->renderNow(); status->setText(QString("Рендер завершён за %1 мс").arg(view->elapsed)); });
         connect(&view->timer,&QTimer::timeout,this,[this,status]{ status->setText("Рендер завершён за "+QString::number(view->elapsed)+" мс"); });
         view->renderNow();
