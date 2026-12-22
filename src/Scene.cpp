@@ -114,9 +114,10 @@ QVector3D RayScene::indirectLight(const Hit&surface,const QVector3D&normal) cons
     QVector3D tangent=safeNorm(QVector3D::crossProduct(helper,n));
     QVector3D bitangent=safeNorm(QVector3D::crossProduct(n,tangent));
     QVector3D bounced(0,0,0);
-    for(int i=0;i<8;++i){
-        float ang=6.2831853f*i/8.0f;
-        QVector3D dir=safeNorm(n*0.86f+tangent*(0.42f*qCos(ang))+bitangent*(0.42f*qSin(ang)));
+    for(int i=0;i<16;++i){
+        float ang=6.2831853f*i/16.0f;
+        float tilt=(i%2)?0.52f:0.30f;
+        QVector3D dir=safeNorm(n*0.90f+tangent*(tilt*qCos(ang))+bitangent*(tilt*qSin(ang)));
         Ray bounceRay{surface.p+n*0.014f+dir*0.002f,dir};
         Hit other=closest(bounceRay);
         if(!other.found) continue;
@@ -124,9 +125,9 @@ QVector3D RayScene::indirectLight(const Hit&surface,const QVector3D&normal) cons
         if(QVector3D::dotProduct(on,-dir)<0.0f) on=-on;
         float receiver=std::max(0.0f,QVector3D::dotProduct(n,dir));
         float emitter=std::max(0.0f,QVector3D::dotProduct(on,-dir));
-        bounced+=mul(surface.m.color,other.m.color)*(0.20f*receiver*emitter);
+        bounced+=mul(surface.m.color,other.m.color)*(0.10f*receiver*emitter);
     }
-    return bounced/8.0f;
+    return bounced/16.0f;
 }
 
 QVector3D RayScene::shade(const Ray&ray,int depth,bool primary) const {
