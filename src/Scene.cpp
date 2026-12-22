@@ -182,8 +182,8 @@ QVector3D RayScene::shade(const Ray&ray,int depth,bool primary) const {
 }
 
 void RayScene::applyOptions(){
-    for(auto&s:spheres){ s.m.reflectivity=s.mirror?0.78f:0.0f; s.m.opacity=s.transparent?0.30f:1.0f; }
-    for(auto&b:boxes){ b.m.reflectivity=b.mirror?0.72f:0.0f; b.m.opacity=b.transparent?0.38f:1.0f; }
+    for(auto&s:spheres){ s.m.reflectivity=s.mirror?0.6f:0.0f; s.m.opacity=s.transparent?0.30f:1.0f; }
+    for(auto&b:boxes){ b.m.reflectivity=b.mirror?0.45f:0.0f; b.m.opacity=b.transparent?0.38f:1.0f; }
     for(auto&w:walls){
         bool vis=true;
         if(w.wallId==1) vis=backVisible;
@@ -194,6 +194,6 @@ void RayScene::applyOptions(){
         else if(w.wallId==6) vis=floorVisible;
         w.enabled=true;
         w.cameraVisible=vis;
-        w.m.reflectivity=(w.wallId==mirrorWall&&mirrorWall!=0)?0.82f:0.0f;
+        w.m.reflectivity=(w.wallId==mirrorWall&&mirrorWall!=0)?0.65f:0.0f;
     }
 }
