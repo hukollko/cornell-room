@@ -169,14 +169,10 @@ public:
         QVector3D helper=std::abs(n.y())<0.9f?QVector3D(0,1,0):QVector3D(1,0,0);
         QVector3D tangent=safeNorm(QVector3D::crossProduct(helper,n));
         QVector3D bitangent=safeNorm(QVector3D::crossProduct(n,tangent));
-        const QVector3D samples[4]={
-            safeNorm(n*0.88f+tangent*0.32f+bitangent*0.18f),
-            safeNorm(n*0.88f-tangent*0.32f-bitangent*0.18f),
-            safeNorm(n*0.88f+tangent*0.18f-bitangent*0.32f),
-            safeNorm(n*0.88f-tangent*0.18f+bitangent*0.32f)
-        };
         QVector3D bounced(0,0,0);
-        for(const QVector3D&dir:samples){
+        for(int i=0;i<8;++i){
+            float ang=6.2831853f*i/8.0f;
+            QVector3D dir=safeNorm(n*0.86f+tangent*(0.42f*qCos(ang))+bitangent*(0.42f*qSin(ang)));
             Ray bounceRay{surface.p+n*0.014f+dir*0.002f,dir};
             Hit other=closest(bounceRay);
             if(!other.found) continue;
@@ -186,7 +182,7 @@ public:
             float emitter=std::max(0.0f,QVector3D::dotProduct(on,-dir));
             bounced+=mul(surface.m.color,other.m.color)*(0.20f*receiver*emitter);
         }
-        return bounced/4.0f;
+        return bounced/8.0f;
     }
     QVector3D shade(const Ray&ray,int depth,bool primary=false) const {
         Hit h=closest(ray,primary);
@@ -206,11 +202,11 @@ public:
             QVector3D helper=std::abs(l.y())<0.9f?QVector3D(0,1,0):QVector3D(1,0,0);
             QVector3D axisA=safeNorm(QVector3D::crossProduct(l,helper));
             QVector3D axisB=safeNorm(QVector3D::crossProduct(l,axisA));
-            const float off[4][2]={{-0.55f,-0.55f},{0.55f,-0.55f},{-0.55f,0.55f},{0.55f,0.55f}};
             float vis=0.0f;
-            for(int i=0;i<4;++i){
-                QVector3D sl=lp+axisA*(off[i][0]*radius)+axisB*(off[i][1]*radius);
-                if(!shadowed(h.p,n,sl)) vis+=0.25f;
+            for(int i=0;i<3;++i)for(int j=0;j<3;++j){
+                float ox=(i-1)*0.6f, oy=(j-1)*0.6f;
+                QVector3D sl=lp+axisA*(ox*radius)+axisB*(oy*radius);
+                if(!shadowed(h.p,n,sl)) vis+=1.0f/9.0f;
             }
             if(vis<=0.0f) return;
             float att=power/(1.0f+0.12f*dist+0.035f*dist*dist);
