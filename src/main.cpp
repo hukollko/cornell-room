@@ -43,7 +43,7 @@ struct Hit {
 };
 struct Sphere { QVector3D c; float r; Material m; bool enabled=true; bool mirror=false; bool transparent=false; };
 struct Box { QVector3D lo,hi; Material m; bool enabled=true; bool mirror=false; bool transparent=false; };
-struct Rect { int axis; float k,a0,a1,b0,b1; QVector3D normal; Material m; bool enabled=true; int wallId=-1; };
+struct Rect { int axis; float k,a0,a1,b0,b1; QVector3D normal; Material m; bool enabled=true; bool cameraVisible=true; int wallId=-1; };
 
 static float clamp01(float x){ return std::max(0.0f,std::min(1.0f,x)); }
 static QVector3D mul(const QVector3D&a,const QVector3D&b){ return {a.x()*b.x(),a.y()*b.y(),a.z()*b.z()}; }
@@ -80,12 +80,12 @@ public:
         Material red{{0.72f,0.075f,0.055f},0,1,1.45f,35};
         Material green{{0.08f,0.52f,0.16f},0,1,1.45f,35};
         Material floor{{0.68f,0.68f,0.64f},0,1,1.45f,35};
-        walls.push_back({1,-3.0f,-3,3,-4,2,{0,1,0},floor,true,6});
-        walls.push_back({1, 3.0f,-3,3,-4,2,{0,-1,0},white,true,5});
-        walls.push_back({2,-4.0f,-3,3,-3,3,{0,0,1},white,true,1});
-        walls.push_back({0,-3.0f,-3,3,-4,2,{1,0,0},red,true,2});
-        walls.push_back({0, 3.0f,-3,3,-4,2,{-1,0,0},green,true,3});
-        walls.push_back({2, 2.0f,-3,3,-3,3,{0,0,-1},white,false,4});
+        walls.push_back({1,-3.0f,-3,3,-4,2,{0,1,0},floor,true,true,6});
+        walls.push_back({1, 3.0f,-3,3,-4,2,{0,-1,0},white,true,true,5});
+        walls.push_back({2,-4.0f,-3,3,-3,3,{0,0,1},white,true,true,1});
+        walls.push_back({0,-3.0f,-3,3,-4,2,{1,0,0},red,true,true,2});
+        walls.push_back({0, 3.0f,-3,3,-4,2,{-1,0,0},green,true,true,3});
+        walls.push_back({2, 2.0f,-3,3,-3,3,{0,0,-1},white,false,true,4});
         Material boxA{{0.78f,0.66f,0.42f},0,1,1.45f,42};
         Material boxB{{0.62f,0.68f,0.78f},0,1,1.45f,42};
         boxes.push_back({{-1.85f,-3.0f,-2.35f},{-0.45f,-1.15f,-0.95f},boxA,true});
@@ -146,9 +146,11 @@ public:
         QVector3D p=r.o+t*r.d;
         h={t,p,safeNorm(p-s.c),s.m,true}; return true;
     }
-    Hit closest(const Ray&r) const {
+    // primary=true - луч из камеры: скрытые для камеры стены невидимы,
+    // но остаются для теневых/отражённых/bounce-лучей (color bleeding, Лекция 13).
+    Hit closest(const Ray&r,bool primary=false) const {
         Hit h;
-        for(const auto&w:walls) intersectRect(r,w,h);
+        for(const auto&w:walls) if(!(primary&&!w.cameraVisible)) intersectRect(r,w,h);
         for(const auto&b:boxes) intersectBox(r,b,h);
         for(const auto&s:spheres) intersectSphere(r,s,h);
         return h;
@@ -186,8 +188,8 @@ public:
         }
         return bounced/4.0f;
     }
-    QVector3D shade(const Ray&ray,int depth) const {
-        Hit h=closest(ray);
+    QVector3D shade(const Ray&ray,int depth,bool primary=false) const {
+        Hit h=closest(ray,primary);
         if(!h.found) return {0.018f,0.022f,0.035f};
         QVector3D n=h.n;
         QVector3D view=-ray.d;
@@ -247,7 +249,8 @@ public:
             else if(w.wallId==4) vis=frontVisible;
             else if(w.wallId==5) vis=ceilingVisible;
             else if(w.wallId==6) vis=floorVisible;
-            w.enabled=vis;
+            w.enabled=true;
+            w.cameraVisible=vis;
             w.m.reflectivity=(w.wallId==mirrorWall&&mirrorWall!=0)?0.82f:0.0f;
         }
     }
@@ -285,7 +288,7 @@ public:
             float u=(2.0f*(x+0.5f)/p->W-1.0f)*p->aspect*p->scale;
             float v=(1.0f-2.0f*(y+0.5f)/p->H)*p->scale;
             Ray r{p->camera,safeNorm(p->forward+p->right*u+p->up*v)};
-            QVector3D c=p->scene->shade(r,0);
+            QVector3D c=p->scene->shade(r,0,true);
             c.setX(std::pow(clamp01(c.x()/(1.0f+c.x())),1.0f/2.2f));
             c.setY(std::pow(clamp01(c.y()/(1.0f+c.y())),1.0f/2.2f));
             c.setZ(std::pow(clamp01(c.z()/(1.0f+c.z())),1.0f/2.2f));
